@@ -4,6 +4,7 @@ from __future__ import annotations
 import itertools
 import os
 import queue
+import random
 import sys
 import threading
 import traceback
@@ -24,6 +25,11 @@ THUMB = 170
 COL_ELEMENTS = list(V.ALL_ELEMENTS)
 GRID_COLS = ['№', 'Тип'] + [V.ELEMENT_TITLES[e] for e in COL_ELEMENTS]
 
+TEST_RESULT_RANGES = {
+    V.WIRE: {V.BR: ((105, 130), (9, 22))},
+    V.BOARD: {V.PB: ((41, 60), (4, 16)), V.BR: ((120, 151), (11, 22))},
+    V.SMD: {V.PB: ((109, 135), (10, 21)), V.BR: ((139, 163), (19, 35))},
+}
 
 
 def _rgb(hex_color: str) -> wx.Colour:
@@ -500,6 +506,10 @@ class MainFrame(wx.Frame):
         h3.SetForegroundColour(_rgb('#555555'))
         _auto_wrap(h3)
         gs.Add(h3, 0, wx.EXPAND | wx.BOTTOM, 4)
+        btn_test = wx.Button(gp, label='Добавить тестовые результаты')
+        btn_test.SetToolTip('Заполняет обязательные ячейки случайными числами, заменяя их текущие значения.')
+        btn_test.Bind(wx.EVT_BUTTON, self._add_test_results)
+        gs.Add(btn_test, 0, wx.BOTTOM, 4)
         self.grid = gridlib.Grid(gp)
         self.grid.CreateGrid(0, len(GRID_COLS))
         self.grid.SetRowLabelSize(0)
@@ -699,6 +709,21 @@ class MainFrame(wx.Frame):
 
     def on_categories_changed(self):
         self.squares.Refresh()
+        self.refresh_grid()
+        self._update_status()
+
+    def _add_test_results(self, _evt):
+        if self.grid.IsCellEditControlEnabled():
+            self.grid.DisableCellEditControl()
+        count = self.component_count()
+        for component, category in self.categories.items():
+            if component > count or category not in TEST_RESULT_RANGES:
+                continue
+            values = self.values.setdefault(component, {})
+            for element, (value_range, uncertainty_range) in TEST_RESULT_RANGES[category].items():
+                value = random.randint(*value_range)
+                uncertainty = random.randint(*uncertainty_range)
+                values[element] = f'{value} ± {uncertainty}'
         self.refresh_grid()
         self._update_status()
 
